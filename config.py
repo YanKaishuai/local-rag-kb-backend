@@ -77,17 +77,17 @@ def choose_default_model(siliconflow_key, magick_key, ollama_available=False):
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # 第四步：RAG 超参数
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-CHUNK_SIZE = 400          # 文本分块大小（字符数）
-CHUNK_OVERLAP = 40        # 相邻分块的重叠字符数
-HYBRID_ALPHA = 0.7        # 混合检索中语义检索的权重（0-1）
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "400"))          # 文本分块大小（字符数）
+CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "40"))     # 相邻分块的重叠字符数
+HYBRID_ALPHA = float(os.getenv("HYBRID_ALPHA", "0.7"))    # 混合检索中语义检索的权重（0-1）
 RETRIEVAL_TOP_K = 10      # 检索返回的候选文档数量
 RERANK_TOP_K = 5          # 重排序后保留的文档数量
-MAX_RETRIEVAL_ITERATIONS = 3  # 递归检索的最大迭代轮数
+MAX_RETRIEVAL_ITERATIONS = int(os.getenv("MAX_RETRIEVAL_ITERATIONS", "1"))  # 递归检索的最大迭代轮数（CPU 默认 1 轮）
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # 第五步：运行时环境配置
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
+os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 os.environ['NO_PROXY'] = 'localhost,127.0.0.1'
 requests.adapters.DEFAULT_RETRIES = 3

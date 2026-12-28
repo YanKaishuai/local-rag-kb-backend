@@ -76,6 +76,49 @@ def hybrid_merge(semantic_results, bm25_results, alpha=None):
     return sorted(merged_dict.items(), key=lambda x: x[1]['score'], reverse=True)
 
 
+def retrieve_once(query, alpha=None, use_rerank=True, limit=None):
+    """Run one local-only retrieval pass (FAISS + BM25 -> hybrid -> optional rerank).
+
+    Shared by the recursive generator path and the offline retrieval evaluation.
+    ``use_rerank=False`` lets the evaluation script compare dense / BM25 / hybrid
+    ranking with deterministic top-K results and no LLM calls.
+
+    Returns:
+        (contexts, doc_ids, metadatas), parallel lists in ranked order.
+    """
+    if alpha is None:
+        alpha = HYBRID_ALPHA
+
+    query_embedding = encode_query(query)
+    sem_docs, sem_ids, sem_metas = vector_store.search(query_embedding, k=RETRIEVAL_TOP_K)
+    prepared = {"ids": [sem_ids], "documents": [sem_docs], "metadatas": [sem_metas]}
+    bm25_res = bm25_manager.search(query, top_k=RETRIEVAL_TOP_K) if bm25_manager.bm25_index else []
+
+    hybrid = hybrid_merge(prepared, bm25_res, alpha=alpha)
+    ids_iter, docs_iter, meta_iter = [], [], []
+    for doc_id, data in hybrid[:RETRIEVAL_TOP_K]:
+        ids_iter.append(doc_id)
+        docs_iter.append(data['content'])
+        meta_iter.append(data['metadata'])
+
+    if not docs_iter:
+        return [], [], []
+
+    if use_rerank:
+        try:
+            reranked = rerank_results(query, docs_iter, ids_iter, meta_iter, top_k=RERANK_TOP_K)
+        except Exception as e:
+            logging.error(f"重排序失败: {str(e)}")
+            reranked = [(did, {'content': d, 'metadata': m, 'score': 1.0})
+                        for did, d, m in zip(ids_iter, docs_iter, meta_iter)]
+        results = [(doc_id, data['content'], data['metadata']) for doc_id, data in reranked]
+    else:
+        n = len(ids_iter) if limit is None else min(limit, len(ids_iter))
+        results = [(ids_iter[i], docs_iter[i], meta_iter[i]) for i in range(n)]
+
+    return [r[1] for r in results], [r[0] for r in results], [r[2] for r in results]
+
+
 def recursive_retrieval(initial_query, max_iterations=None, enable_web_search=False, model_choice="siliconflow"):
     """
     递归检索与查询优化
@@ -118,41 +161,17 @@ def recursive_retrieval(initial_query, max_iterations=None, enable_web_search=Fa
             except Exception as e:
                 logging.error(f"网络搜索出错: {str(e)}")
 
-        # 语义检索
-        query_embedding = encode_query(query)
-        sem_docs, sem_ids, sem_metas = vector_store.search(query_embedding, k=RETRIEVAL_TOP_K)
-
-        prepared = {"ids": [sem_ids], "documents": [sem_docs], "metadatas": [sem_metas]}
-
-        # BM25 检索
-        bm25_res = bm25_manager.search(query, top_k=RETRIEVAL_TOP_K) if bm25_manager.bm25_index else []
-
-        # 混合排序 → 重排序
-        hybrid = hybrid_merge(prepared, bm25_res)
-        ids_iter, docs_iter, meta_iter = [], [], []
-        for doc_id, data in hybrid[:RETRIEVAL_TOP_K]:
-            ids_iter.append(doc_id)
-            docs_iter.append(data['content'])
-            meta_iter.append(data['metadata'])
-
-        if docs_iter:
-            try:
-                reranked = rerank_results(query, docs_iter, ids_iter, meta_iter, top_k=RERANK_TOP_K)
-            except Exception as e:
-                logging.error(f"重排序失败: {str(e)}")
-                reranked = [(did, {'content': d, 'metadata': m, 'score': 1.0})
-                            for did, d, m in zip(ids_iter, docs_iter, meta_iter)]
-        else:
-            reranked = []
+        # 单次本地检索：语义 + BM25 → 混合 → 可选重排
+        local_contexts, local_ids, local_metas = retrieve_once(query)
 
         # 整合结果
         current_contexts = web_texts[:]
-        for doc_id, data in reranked:
+        for doc_id, doc, metadata in zip(local_ids, local_contexts, local_metas):
             if doc_id not in all_doc_ids:
                 all_doc_ids.append(doc_id)
-                all_contexts.append(data['content'])
-                all_metadata.append(data['metadata'])
-            current_contexts.append(data['content'])
+                all_contexts.append(doc)
+                all_metadata.append(metadata)
+            current_contexts.append(doc)
 
         if i == max_iterations - 1:
             break

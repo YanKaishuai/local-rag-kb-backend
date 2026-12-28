@@ -18,6 +18,8 @@ Local PDF Chat RAG is an educational and reference implementation for developers
 
 > This repository is intended for learning and experimentation. It is not a production-ready knowledge-base service. Add authentication, tenant isolation, persistence, evaluation, security controls, and deployment governance before using it with real business data.
 
+> **本地改造版（feat/kb-backend，2026-12-28）**：新增 SQLite 持久化知识库、内容哈希幂等增量入库、`GET /api/documents`、`DELETE /api/documents/{doc_id}`、结构化 sources（`doc_id / chunk_id / snippet`）、中文 `BAAI/bge-small-zh-v1.5` 默认 embedding 与离线检索评测（15 题 Hit@5/MRR@5）。详见 [README.local.zh-CN.md](README.local.zh-CN.md) 与 [docs/demo-script.md](docs/demo-script.md)。基于上游 commit `38b39f6` 二次开发；未改上游 prompt/模型适配的其余逻辑。
+
 ![Current Local PDF Chat RAG interface](images/demo-current.png)
 
 ## Usage and maintenance

@@ -1,0 +1,18 @@
+{"id": "q01", "question": "新员工的企业邮箱、代码仓库账号和 VPN 权限什么时候开通？", "evidence": ["第 2 个工作日统一开通"], "should_refuse": false}
+{"id": "q02", "question": "办公 Wi-Fi 的密码多久轮换一次？", "evidence": ["每月 1 日轮换一次"], "should_refuse": false}
+{"id": "q03", "question": "IT 服务台一般工单的首次响应时间不超过多久？", "evidence": ["首次响应时间不超过 4 小时"], "should_refuse": false}
+{"id": "q04", "question": "忘记打卡每月最多可以补卡几次？", "evidence": ["每人每月最多补卡 2 次"], "should_refuse": false}
+{"id": "q05", "question": "当年未使用的年假最晚可以延用到什么时候？", "evidence": ["延至次年 3 月 31 日"], "should_refuse": false}
+{"id": "q06", "question": "事假超过几天需要 HRBP 审批？", "evidence": ["超过 3 天需 HRBP 审批"], "should_refuse": false}
+{"id": "q07", "question": "每周最多可以远程办公几天？", "evidence": ["每周远程办公不超过 1 天"], "should_refuse": false}
+{"id": "q08", "question": "加班调休的有效期是多久？", "evidence": ["加班调休有效期为 3 个月"], "should_refuse": false}
+{"id": "q09", "question": "出差申请需要提前几个工作日提交？", "evidence": ["提前 3 个工作日在 OA 系统提交出差申请"], "should_refuse": false}
+{"id": "q10", "question": "北京、上海等一线城市出差的住宿费每晚上限是多少？", "evidence": ["一线城市每晚上限 500 元"], "should_refuse": false}
+{"id": "q11", "question": "出差期间每天的餐补是多少元？", "evidence": ["餐补 80 元/天"], "should_refuse": false}
+{"id": "q12", "question": "报销申请需要在费用发生后多少天内提交？", "evidence": ["报销申请需在费用发生后 30 天内提交"], "should_refuse": false}
+{"id": "q13", "question": "公司费用报销发票的抬头是什么？", "evidence": ["发票抬头须为「星舟科技有限公司」"], "should_refuse": false}
+{"id": "q14", "question": "发现疑似安全事件后，应在多长时间内报告？", "evidence": ["应在发现后 1 小时内向信息安全团队报告"], "should_refuse": false}
+{"id": "q15", "question": "对外提供敏感数据前需要谁审批？", "evidence": ["对外提供敏感数据前必须取得数据所有者与信息安全负责人的双重审批"], "should_refuse": false}
+{"id": "q16", "question": "星舟科技年会抽奖的一等奖奖品是什么？", "evidence": [], "should_refuse": true}
+{"id": "q17", "question": "星舟科技的股票代码是多少？", "evidence": [], "should_refuse": true}
+{"id": "q18", "question": "公司食堂今天的午餐菜单有哪些菜？", "evidence": [], "should_refuse": true}

@@ -218,16 +218,58 @@ def _build_context(all_contexts, all_doc_ids, all_metadata, enable_web_search):
     return "\n\n".join(context_parts), sources_for_conflict
 
 
-def query_answer(question, enable_web_search=False, model_choice="siliconflow", progress=None):
+def _build_structured_sources(all_contexts, all_doc_ids, all_metadata, max_snippet_len=500):
+    """Build API-facing citations from retrieval results (not from answer text).
+
+    Each local source keeps the chunk id returned by the retriever plus the
+    doc_id/chunk_index stored in its metadata, so a client can map a citation
+    back to a document via GET /api/documents.
     """
-    问答处理主流程（非流式）
+    sources = []
+    seen = set()
+    for text, chunk_id, metadata in zip(all_contexts, all_doc_ids, all_metadata):
+        if chunk_id in seen:
+            continue
+        seen.add(chunk_id)
+        text = text or ""
+        snippet = text.strip()
+        if len(snippet) > max_snippet_len:
+            snippet = snippet[:max_snippet_len] + "..."
+        if metadata.get("source") == "web":
+            item = {
+                "type": "web",
+                "chunk_id": chunk_id,
+                "title": metadata.get("title", ""),
+                "url": metadata.get("url", ""),
+                "snippet": snippet,
+            }
+            if metadata.get("timestamp"):
+                item["timestamp"] = metadata["timestamp"]
+        else:
+            item = {
+                "type": "local",
+                "doc_id": metadata.get("doc_id", ""),
+                "chunk_id": chunk_id,
+                "source": metadata.get("source", "未知来源"),
+                "snippet": snippet,
+            }
+            if "chunk_index" in metadata:
+                item["chunk_index"] = metadata["chunk_index"]
+        sources.append(item)
+    return sources
+
+
+def query_answer_with_sources(question, enable_web_search=False, model_choice="siliconflow", progress=None):
+    """
+    问答处理主流程（非流式），同时返回结构化 sources。
 
     完整流程：递归检索 → 构建上下文 → 矛盾检测 → 构建Prompt → LLM生成
+    返回: (answer, sources)。sources 来自检索阶段的 (chunk_id, metadata)，不再从 answer 文本反解析。
     """
     try:
         knowledge_base_exists = vector_store.is_ready
         if not knowledge_base_exists and not enable_web_search:
-            return "⚠️ 知识库为空，请先上传文档。"
+            return "⚠️ 知识库为空，请先上传文档。", []
 
         if progress:
             progress(0.3, desc="执行递归检索...")
@@ -235,6 +277,7 @@ def query_answer(question, enable_web_search=False, model_choice="siliconflow", 
         all_contexts, all_doc_ids, all_metadata = recursive_retrieval(
             initial_query=question, enable_web_search=enable_web_search, model_choice=model_choice
         )
+        structured_sources = _build_structured_sources(all_contexts, all_doc_ids, all_metadata)
 
         context, sources = _build_context(all_contexts, all_doc_ids, all_metadata, enable_web_search)
         conflict_detected = detect_conflicts(sources)
@@ -252,19 +295,25 @@ def query_answer(question, enable_web_search=False, model_choice="siliconflow", 
             response = get_session().post(
                 "http://localhost:11434/api/generate",
                 json={"model": OLLAMA_MODEL_NAME, "prompt": prompt, "stream": False},
-                timeout=180, headers={'Connection': 'close'}
+                timeout=300, headers={'Connection': 'close'}
             )
             response.raise_for_status()
             result = str(response.json().get("response", "未获取到有效回答"))
         else:
-            return f"错误：未知模型选择 {model_choice}"
+            return f"错误：未知模型选择 {model_choice}", structured_sources
 
-        return process_thinking_content(result)
+        return process_thinking_content(result), structured_sources
 
     except json.JSONDecodeError:
-        return "响应解析失败，请重试"
+        return "响应解析失败，请重试", []
     except Exception as e:
-        return f"系统错误: {str(e)}"
+        return f"系统错误: {str(e)}", []
+
+
+def query_answer(question, enable_web_search=False, model_choice="siliconflow", progress=None):
+    """Backward-compatible answer-only entry point (used by the Gradio UI)."""
+    answer, _ = query_answer_with_sources(question, enable_web_search, model_choice, progress)
+    return answer
 
 
 def stream_answer(question, enable_web_search=False, model_choice="siliconflow", progress=None):

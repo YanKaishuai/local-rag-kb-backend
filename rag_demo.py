@@ -24,13 +24,13 @@ from datetime import datetime
 from config import (
     DEFAULT_MODEL_CHOICE, SILICONFLOW_API_KEY, MAGICK_API_KEY,
     OLLAMA_MODEL_NAME, SILICONFLOW_MODEL_NAME, MAGICK_MODEL_NAME,
-    MODEL_CHOICES, MODEL_DISPLAY_NAMES, is_configured_api_key
+    MODEL_CHOICES, MODEL_DISPLAY_NAMES, is_configured_api_key,
+    CHUNK_SIZE, CHUNK_OVERLAP, HYBRID_ALPHA, RERANK_METHOD
 )
 
 # 导入核心模块
-from core.document_loader import extract_text
-from core.text_splitter import split_text
-from core.embeddings import encode_texts
+from core.embeddings import EMBED_MODEL_NAME
+from core.ingest import kb_service
 from core.vector_store import vector_store
 from core.bm25_index import bm25_manager
 from core.generator import query_answer, call_siliconflow_api, call_magick_api
@@ -46,53 +46,32 @@ print("Gradio version:", gr.__version__)
 # 文档处理
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 def process_multiple_files(files, progress=gr.Progress()):
-    """处理多个文件：提取文本 → 分块 → 向量化 → 构建索引"""
+    """逐篇增量入库（SQLite 持久化 + 内容哈希去重），不再清空旧知识库。"""
     if not files:
         return "请选择要上传的文件(支持PDF, Word, Excel, PPT, TXT, Markdown等)", []
 
     try:
-        progress(0.1, desc="清理历史数据...")
-        vector_store.clear()
-        bm25_manager.clear()
-
         total_files = len(files)
         processed_results = []
-        all_chunks, all_metadatas, all_ids = [], [], []
 
         for idx, file in enumerate(files, 1):
+            file_name = os.path.basename(file.name)
             try:
-                file_name = os.path.basename(file.name)
                 progress((idx - 1) / total_files, desc=f"处理文件 {idx}/{total_files}: {file_name}")
-
-                text = extract_text(file.name)
-                if not text:
-                    raise ValueError("文档内容为空或无法提取文本")
-
-                chunks = split_text(text)
-                doc_id = f"doc_{int(time.time())}_{idx}"
-                metadatas = [{"source": file_name, "doc_id": doc_id} for _ in chunks]
-                chunk_ids = [f"{doc_id}_chunk_{i}" for i in range(len(chunks))]
-
-                all_chunks.extend(chunks)
-                all_metadatas.extend(metadatas)
-                all_ids.extend(chunk_ids)
-                processed_results.append(f"✅ {file_name}: 成功处理 {len(chunks)} 个文本块")
-
+                result = kb_service.ingest_file(file.name, filename=file_name)
+                if result.deduplicated:
+                    processed_results.append(
+                        f"⏭️ {file_name}: 已存在相同内容，跳过（doc_id={result.doc_id}）"
+                    )
+                else:
+                    processed_results.append(
+                        f"✅ {file_name}: 成功处理 {result.chunk_count} 个文本块（doc_id={result.doc_id}）"
+                    )
             except Exception as e:
                 logging.error(f"处理文件 {file_name} 时出错: {str(e)}")
                 processed_results.append(f"❌ {file_name}: 处理失败 - {str(e)}")
 
-        if all_chunks:
-            progress(0.8, desc="生成文本嵌入...")
-            embeddings = encode_texts(all_chunks, show_progress=True)
-
-            progress(0.9, desc="构建FAISS索引...")
-            vector_store.build_index(all_chunks, all_ids, all_metadatas, embeddings)
-
-        progress(0.95, desc="构建BM25检索索引...")
-        bm25_manager.build_index(all_chunks, all_ids)
-
-        summary = f"\n总计处理 {total_files} 个文件，{len(all_chunks)} 个文本块"
+        summary = f"\n总计处理 {total_files} 个文件，知识库当前共 {vector_store.total_chunks} 个文本块"
         processed_results.append(summary)
         return "\n".join(processed_results), [f"📄 {os.path.basename(f.name)}" for f in files]
 
@@ -164,10 +143,10 @@ def show_chunk_details(evt: gr.SelectData):
 def get_system_models_info():
     """返回系统使用的各种模型信息"""
     return {
-        "嵌入模型": "all-MiniLM-L6-v2",
-        "分块方法": "RecursiveCharacterTextSplitter (chunk_size=400, overlap=40)",
-        "检索方法": "向量检索 + BM25混合检索 (α=0.7)",
-        "重排序模型": "交叉编码器 (distiluse-base-multilingual-cased-v2)",
+        "嵌入模型": EMBED_MODEL_NAME,
+        "分块方法": f"RecursiveCharacterTextSplitter (chunk_size={CHUNK_SIZE}, overlap={CHUNK_OVERLAP})",
+        "检索方法": f"向量检索 + BM25混合检索 (α={HYBRID_ALPHA})",
+        "重排序方法": RERANK_METHOD,
         "生成模型(Ollama)": OLLAMA_MODEL_NAME,
         "生成模型(SiliconFlow)": SILICONFLOW_MODEL_NAME,
         "生成模型(Magick API)": MAGICK_MODEL_NAME,
@@ -478,6 +457,13 @@ def check_environment():
 
 
 if __name__ == "__main__":
+    try:
+        loaded_chunks = kb_service.load()
+        print(f"已从 SQLite 恢复知识库：{loaded_chunks} 个文本块")
+    except Exception as e:
+        print(f"加载持久化知识库失败: {e}")
+        exit(1)
+
     if not check_environment():
         exit(1)
 

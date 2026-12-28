@@ -112,10 +112,11 @@ def rerank_results(query, docs, doc_ids, metadata_list, method=None, top_k=5):
     elif method == "cross_encoder":
         return rerank_with_cross_encoder(query, docs, doc_ids, metadata_list, top_k)
     else:
-        return _fallback_results(doc_ids, docs, metadata_list)
+        return _fallback_results(doc_ids, docs, metadata_list, top_k=top_k)
 
 
-def _fallback_results(doc_ids, docs, metadata_list):
+def _fallback_results(doc_ids, docs, metadata_list, top_k=None):
     """回退方案：按原始顺序返回"""
-    return [(doc_id, {'content': doc, 'metadata': meta, 'score': 1.0 - idx / len(docs)})
-            for idx, (doc_id, doc, meta) in enumerate(zip(doc_ids, docs, metadata_list))]
+    results = [(doc_id, {'content': doc, 'metadata': meta, 'score': 1.0 - idx / len(docs)})
+               for idx, (doc_id, doc, meta) in enumerate(zip(doc_ids, docs, metadata_list))]
+    return results if top_k is None else results[:top_k]

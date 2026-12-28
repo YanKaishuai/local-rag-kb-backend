@@ -10,6 +10,14 @@ __pycache__/
 .cache/
 models/
 
+# 本地改造：持久化知识库与评测临时库（data/demo_docs 语料仍纳入版本管理）
+data/kb.sqlite3
+data/kb.sqlite3-wal
+data/kb.sqlite3-shm
+data/eval_kb.sqlite3
+data/eval_kb.sqlite3-wal
+data/eval_kb.sqlite3-shm
+
 # IDE
 .vscode/
 .idea/

@@ -8,14 +8,16 @@
 """
 
 import logging
+import os
 import numpy as np
 from functools import lru_cache
 
 # 模型选择说明：
-# - all-MiniLM-L6-v2: 英文优化，384维，轻量快速（默认）
+# - all-MiniLM-L6-v2: 英文优化，384维，轻量快速（上游默认）
 # - shibing624/text2vec-base-chinese: 中文优化
 # - BAAI/bge-small-zh-v1.5: 中文优化，性能更好
-EMBED_MODEL_NAME = 'all-MiniLM-L6-v2'
+# - BAAI/bge-small-zh-v1.5: 中文优化，小模型 CPU 可跑（本地改造默认）
+EMBED_MODEL_NAME = os.getenv("EMBED_MODEL_NAME", "BAAI/bge-small-zh-v1.5")
 
 
 @lru_cache(maxsize=1)
