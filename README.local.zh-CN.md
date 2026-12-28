@@ -1,8 +1,9 @@
-# 本地改造版说明（feat/kb-backend）
+# 本地改造版说明（main）
 
 > 基于上游 [Local_Pdf_Chat_RAG](https://github.com/weiwill88/Local_Pdf_Chat_RAG) commit `38b39f6`（MIT）。
 > 本文件只说明**本地新增/修改**；上游的完整介绍见 [README.md](README.md) / [README.zh-CN.md](README.zh-CN.md)。
 > 运行日志、简历与面试材料在仓库外：`../../reports/run-log.md`、`../../reports/interview-pack/`。
+> 已推送到 GitHub 私有仓库：<https://github.com/YanKaishuai/local-rag-kb-backend>（默认分支 `main`）。
 
 ## 1. 这次改了什么
 
@@ -123,4 +124,4 @@ python api_router.py
 
 ## 6. 更新日志（本地）
 
-- 2026-12-28：从上游 commit `38b39f6` 快照切 `feat/kb-backend`；完成 M1/M2/M3；21 tests passed；DeepSeek 真实问答 2 题答对 + 3 道库外题拒答已实测；后续修正 reranker none fallback 的 top_k 与 snippet 长度（500 字）；未 commit。`.env` 的 DeepSeek key 只走 `MAGICK_*`（用户原先误放在 `SERPAPI_KEY`，已移走，`SERPAPI_KEY` 清空）。
+- 2026-12-28：从上游 commit `38b39f6` 快照切出工作分支并完成 M1/M2/M3；21 tests passed；DeepSeek 真实问答 2 题答对 + 3 道库外题拒答已实测；修正 reranker none fallback 的 top_k 与 snippet 长度（500 字）。已 commit 并推送到私有仓库 `YanKaishuai/local-rag-kb-backend` 的 `main` 分支（功能提交 `69a79cc`，随后因 OAuth token 无 `workflow` scope，把上游 CI 配置从 `.github/workflows/ci.yml` 移到 `docs/ci.upstream.yml` 再提交 `fa6a6d4`，所以该私有仓库当前不启用 GitHub Actions）。`.env` 的 DeepSeek key 只走 `MAGICK_*`（原先误放在 `SERPAPI_KEY`，已移走并清空），`.env` 不在仓库中。
